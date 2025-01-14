@@ -1,6 +1,7 @@
 #pragma once
 
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -9,9 +10,8 @@ namespace thread_pool
 
     // Thread-safe queue implementation based on "C++ Concurrency in Action" by Anthony Williams (Manning Publications, 2012)
     template <typename T>
-    class thread_safe_queue
+    struct thread_safe_queue
     {
-    public:
         thread_safe_queue()
             : head(new node),
               tail(head.get())
