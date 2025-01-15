@@ -3,6 +3,7 @@
 #include "thread_safe_queue.hpp"
 
 #include <atomic>
+#include <future>
 #include <thread>
 #include <vector>
 
@@ -83,10 +84,58 @@ namespace thread_pool
 
     struct thread_pool
     {
-        thread_pool();
-        ~thread_pool();
+        thread_pool()
+            : done(false), joiner(threads)
+        {
+            const unsigned thread_count = std::thread::hardware_concurrency();
+
+            try
+            {
+                for (unsigned int i = 0; i < thread_count; ++i)
+                {
+                    threads.push_back(std::thread(&thread_pool::worker_thread, this));
+                }
+            }
+            catch (...)
+            {
+                done = true;
+                throw;
+            }
+        }
+
+        ~thread_pool()
+        {
+            done = true;
+        }
+
+        template <typename F>
+        std::future<typename std::result_of<F()>::type> submit(F f)
+        {
+            typedef typename std::result_of<F()>::type result_type;
+
+            std::packaged_task<result_type()> task(std::move(f));
+            std::future<result_type> res(task.get_future());
+            work_queue.push(std::move(task));
+            return res;
+        }
 
     private:
+        void worker_thread()
+        {
+            while (!done)
+            {
+                detail::function_wrapper task;
+                if (work_queue.try_pop(task))
+                {
+                    task();
+                }
+                else
+                {
+                    std::this_thread::yield();
+                }
+            }
+        }
+
         std::atomic_bool done;
         thread_safe_queue<detail::function_wrapper> work_queue;
         std::vector<std::thread> threads;
