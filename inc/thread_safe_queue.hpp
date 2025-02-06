@@ -23,12 +23,12 @@ namespace thread_pool
 
         void push(T new_value)
         {
-                std::shared_ptr<T> new_data(std::make_shared<T>(std::move(new_value));
+                std::shared_ptr<T> new_data(std::make_shared<T>(std::move(new_value)));
                 std::unique_ptr<node> p(new node);
                 {
                     std::lock_guard<std::mutex> tail_lock(tail_mutex);
                     tail->data = new_data;
-                    const node* new_tail = p.get();
+                    node* new_tail = p.get();
                     tail->next = std::move(p);
                     tail = new_tail;
                 }
@@ -44,7 +44,7 @@ namespace thread_pool
         bool try_pop(T& value)
         {
             const std::unique_ptr<node> old_head = try_pop_head(value);
-            return old_head;
+            return old_head != nullptr;
         }
 
         std::shared_ptr<T> wait_and_pop()
