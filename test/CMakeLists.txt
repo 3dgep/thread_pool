@@ -10,7 +10,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(googletest)
 
-add_executable(thread_pool_tests thread_pool_tests.cpp)
+add_executable(thread_pool_tests thread_pool_tests.cpp parallel_accumulate.hpp quicksort.hpp)
 target_link_libraries(thread_pool_tests PRIVATE thread_pool GTest::gtest_main)
 set_target_properties( thread_pool_tests PROPERTIES FOLDER test )
 

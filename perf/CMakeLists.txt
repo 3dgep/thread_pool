@@ -24,9 +24,11 @@ target_link_libraries( thread_pool_perf PRIVATE thread_pool benchmark::benchmark
 
 set_target_properties(
     thread_pool_perf
-    PROPERTIES FOLDER perf
+    PROPERTIES 
+		FOLDER perf
+		CXX_STANDARD 17
 )
-
+ 
 set( benchmark_targets
 	benchmark
 	benchmark_main
@@ -34,7 +36,7 @@ set( benchmark_targets
 
 foreach( benchmark_target ${benchmark_targets} )
 	if( TARGET ${benchmark_target} )
-		set_target_properties( ${benchmark_target} PROPERTIES FOLDER benchmark )			
+		set_target_properties( ${benchmark_target} PROPERTIES FOLDER benchmark )
 	endif()
 endforeach()
 

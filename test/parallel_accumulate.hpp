@@ -22,17 +22,16 @@ namespace thread_pool
     template <typename Iterator, typename T>
     T parallel_accumulate(Iterator first, Iterator last, T init)
     {
-        unsigned long const length = std::distance(first, last);
+        const unsigned long length = std::distance(first, last);
 
         if (!length)
             return init;
 
-        const unsigned long thread_count = std::thread::hardware_concurrency();
-        unsigned long const block_size = length / (thread_count+1);
-        unsigned long const num_blocks = (length+block_size-1)/block_size;
+        const unsigned long block_size = 100'000;
+        const unsigned long num_blocks = (length+block_size-1)/block_size;
 
         std::vector<std::future<T>> futures(num_blocks-1);
-        thread_pool pool;
+        static thread_pool pool;
 
         Iterator block_start = first;
         for(unsigned long i = 0; i < (num_blocks-1); ++i)

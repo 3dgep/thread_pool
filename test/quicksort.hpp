@@ -10,13 +10,12 @@ namespace thread_pool
 template<typename T>
 struct sorter
 {
-    thread_pool pool;
-
     std::list<T> do_sort( std::list<T>& chunk_data )
     {
         if ( chunk_data.empty() )
             return chunk_data;
 
+        static thread_pool  pool;
         std::list<T> result;
         result.splice( result.begin(), chunk_data, chunk_data.begin() );
 
@@ -25,7 +24,7 @@ struct sorter
 
         std::list<T> new_lower_chunk;
         new_lower_chunk.splice( new_lower_chunk.end(), chunk_data, chunk_data.begin(), divide_point );
-        std::future<std::list<T>> new_lower = pool.submit( std::bind( &sorter::do_sort, this, std::move( new_lower_chunk ) ) );
+        std::future<std::list<T>> new_lower = pool.submit( std::bind( &sorter::do_sort, this, std::move( new_lower_chunk ) ) );  // NOLINT(modernize-avoid-bind)
 
         std::list<T> new_higher( do_sort( chunk_data ) );
 

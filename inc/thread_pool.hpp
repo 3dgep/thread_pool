@@ -4,6 +4,8 @@
 
 #include <atomic>
 #include <future>
+#include <memory>
+#include <queue>
 #include <thread>
 #include <vector>
 
@@ -43,7 +45,14 @@ private:
     struct impl_base
     {
         virtual void call()  = 0;
+
+        impl_base()          = default;
+        impl_base( const impl_base& ) = default;
+        impl_base( impl_base&& )      = default;
         virtual ~impl_base() = default;
+
+        impl_base& operator=( const impl_base& ) = default;
+        impl_base& operator=( impl_base&& )      = default;
     };
 
     template<typename F>
@@ -82,6 +91,12 @@ struct join_threads
         }
     }
 
+    join_threads() = delete;
+    join_threads( const join_threads& ) = delete;
+    join_threads( join_threads&& )      = delete;
+    join_threads& operator=( const join_threads& ) = delete;
+    join_threads& operator=( join_threads&& )      = delete;
+
 private:
     std::vector<std::thread>& threads;
 };
@@ -99,7 +114,7 @@ struct thread_pool
         {
             for ( unsigned int i = 0; i < thread_count; ++i )
             {
-                threads.push_back( std::thread( &thread_pool::worker_thread, this ) );
+                threads.emplace_back( &thread_pool::worker_thread, this );
             }
         }
         catch ( ... )
@@ -121,7 +136,15 @@ struct thread_pool
 
         std::packaged_task<result_type()> task( std::move( f ) );
         std::future<result_type>          res( task.get_future() );
-        work_queue.push( std::move( task ) );
+
+        if ( local_work_queue )
+        {
+            local_work_queue->push( std::move( task ) );
+        }
+        else
+        {
+            work_queue.push( std::move( task ) );
+        }
 
         return res;
     }
@@ -129,7 +152,13 @@ struct thread_pool
     void run_pending_task()
     {
         detail::function_wrapper task;
-        if ( work_queue.try_pop( task ) )
+        if ( local_work_queue && !local_work_queue->empty() )
+        {
+            task = std::move( local_work_queue->front() );
+            local_work_queue->pop();
+            task();
+        }
+        else if ( work_queue.try_pop( task ) )
         {
             task();
         }
@@ -139,14 +168,24 @@ struct thread_pool
         }
     }
 
+    thread_pool( const thread_pool& ) = delete;
+    thread_pool( thread_pool&& )      = delete;
+    thread_pool& operator=( const thread_pool& ) = delete;
+    thread_pool& operator=( thread_pool&& )      = delete;
+
 private:
     void worker_thread()
     {
+        local_work_queue.reset( new local_queue_type );
+
         while ( !done )
         {
             run_pending_task();
         }
     }
+
+    typedef std::queue<detail::function_wrapper>          local_queue_type;
+    static thread_local std::unique_ptr<local_queue_type> local_work_queue;
 
     std::atomic_bool                            done;
     thread_safe_queue<detail::function_wrapper> work_queue;

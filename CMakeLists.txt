@@ -11,8 +11,12 @@ set( INC
 	inc/thread_safe_queue.hpp
 )
 
-add_library( thread_pool INTERFACE ${INC} .clang-format )
-target_include_directories( thread_pool INTERFACE inc/ )
+set( SRC
+	src/thread_pool.cpp
+)
+
+add_library( thread_pool ${INC} ${SRC} .clang-format )
+target_include_directories( thread_pool PUBLIC inc/ )
 
 
 if( THREAD_POOL_TESTS )
