@@ -44,12 +44,12 @@ struct function_wrapper
 private:
     struct impl_base
     {
-        virtual void call()  = 0;
+        virtual void call() = 0;
 
-        impl_base()          = default;
+        impl_base()                   = default;
         impl_base( const impl_base& ) = default;
         impl_base( impl_base&& )      = default;
-        virtual ~impl_base() = default;
+        virtual ~impl_base()          = default;
 
         impl_base& operator=( const impl_base& ) = default;
         impl_base& operator=( impl_base&& )      = default;
@@ -91,14 +91,81 @@ struct join_threads
         }
     }
 
-    join_threads() = delete;
-    join_threads( const join_threads& ) = delete;
-    join_threads( join_threads&& )      = delete;
+    join_threads()                                 = delete;
+    join_threads( const join_threads& )            = delete;
+    join_threads( join_threads&& )                 = delete;
     join_threads& operator=( const join_threads& ) = delete;
     join_threads& operator=( join_threads&& )      = delete;
 
 private:
     std::vector<std::thread>& threads;
+};
+
+class work_stealing_queue
+{
+public:
+    using data_type = function_wrapper;
+
+    work_stealing_queue()  = default;
+    ~work_stealing_queue() = default;
+
+    void push( data_type data )
+    {
+        std::lock_guard<std::mutex> lock( the_mutex );
+        the_queue.push_front( std::move( data ) );
+    }
+
+    bool empty() const
+    {
+        std::lock_guard<std::mutex> lock( the_mutex );
+        return the_queue.empty();
+    }
+
+    /// <summary>
+    /// Pop an element from the front of the queue.
+    /// </summary>
+    /// <param name="res">The popped element.</param>
+    /// <returns>true if an element was popped off the queue, false if the queue is empty.</returns>
+    bool try_pop( data_type& res )
+    {
+        std::lock_guard<std::mutex> lock( the_mutex );
+
+        if ( the_queue.empty() )
+        {
+            return false;
+        }
+
+        res = std::move( the_queue.front() );
+        the_queue.pop_front();
+
+        return true;
+    }
+
+    /// <summary>
+    /// Steal an element from the back of the queue.
+    /// </summary>
+    /// <param name="res">The popped element.</param>
+    /// <returns>true if an element was popped off the queue, false if the queue is empty.</returns>
+    bool try_steal( data_type& res )
+    {
+        std::lock_guard<std::mutex> lock( the_mutex );
+        if ( the_queue.empty() )
+        {
+            return false;
+        }
+        res = std::move( the_queue.back() );
+        the_queue.pop_back();
+        return true;
+    }
+
+    work_stealing_queue( const work_stealing_queue& )            = delete;
+    work_stealing_queue( work_stealing_queue&& )                 = delete;
+    work_stealing_queue& operator=( const work_stealing_queue& ) = delete;
+    work_stealing_queue& operator=( work_stealing_queue&& )      = delete;
+
+private:
+    std::deque<data_type> the_queue;
+    mutable std::mutex    the_mutex;
 };
 }  // namespace detail
 
@@ -168,8 +235,8 @@ struct thread_pool
         }
     }
 
-    thread_pool( const thread_pool& ) = delete;
-    thread_pool( thread_pool&& )      = delete;
+    thread_pool( const thread_pool& )            = delete;
+    thread_pool( thread_pool&& )                 = delete;
     thread_pool& operator=( const thread_pool& ) = delete;
     thread_pool& operator=( thread_pool&& )      = delete;
 
