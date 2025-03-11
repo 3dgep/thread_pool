@@ -15,11 +15,13 @@ namespace detail
 {
 struct function_wrapper
 {
-    function_wrapper() = default;
+    function_wrapper()  = default;
+    ~function_wrapper() = default;
 
-    template<typename F>
-    function_wrapper( F&& f )
-    : impl( new impl_type<F>( std::forward<F&&>( f ) ) )
+    // Use SFINAE to prevent this constructor from matching the move constructor.
+    template<typename FunctionType, typename std::enable_if<!std::is_same<typename std::decay<FunctionType>::type, function_wrapper>::value>::type* = nullptr>
+    function_wrapper( FunctionType&& f )
+    : impl( new impl_type<FunctionType>( std::forward<FunctionType>( f ) ) )
     {}
 
     function_wrapper( function_wrapper&& other ) noexcept
@@ -33,10 +35,9 @@ struct function_wrapper
     }
 
     function_wrapper( const function_wrapper& )            = delete;
-    function_wrapper( function_wrapper& )                  = delete;
     function_wrapper& operator=( const function_wrapper& ) = delete;
 
-    void operator()()
+    void operator()() const
     {
         impl->call();
     }
@@ -55,11 +56,11 @@ private:
         impl_base& operator=( impl_base&& )      = default;
     };
 
-    template<typename F>
+    template<typename FunctionType>
     struct impl_type : impl_base
     {
-        impl_type( F&& f_ )
-        : f( std::move( f_ ) )
+        impl_type( FunctionType&& f )
+        : f( std::move( f ) )
         {}
 
         void call() override
@@ -67,7 +68,7 @@ private:
             f();
         }
 
-        F f;
+        FunctionType f;
     };
 
     std::unique_ptr<impl_base> impl;
@@ -181,7 +182,8 @@ struct thread_pool
         {
             for ( unsigned int i = 0; i < thread_count; ++i )
             {
-                threads.emplace_back( &thread_pool::worker_thread, this );
+                queues.emplace_back( new detail::work_stealing_queue );
+                threads.emplace_back( &thread_pool::worker_thread, this, i );
             }
         }
         catch ( ... )
@@ -196,10 +198,10 @@ struct thread_pool
         done = true;
     }
 
-    template<typename F>
-    std::future<typename std::result_of<F()>::type> submit( F f )
+    template<typename FunctionType>
+    std::future<typename std::result_of<FunctionType()>::type> submit( FunctionType f )
     {
-        typedef typename std::result_of<F()>::type result_type;
+        typedef typename std::result_of<FunctionType()>::type result_type;
 
         std::packaged_task<result_type()> task( std::move( f ) );
         std::future<result_type>          res( task.get_future() );
@@ -210,7 +212,7 @@ struct thread_pool
         }
         else
         {
-            work_queue.push( std::move( task ) );
+            pool_work_queue.push( std::move( task ) );
         }
 
         return res;
@@ -218,14 +220,8 @@ struct thread_pool
 
     void run_pending_task()
     {
-        detail::function_wrapper task;
-        if ( local_work_queue && !local_work_queue->empty() )
-        {
-            task = std::move( local_work_queue->front() );
-            local_work_queue->pop();
-            task();
-        }
-        else if ( work_queue.try_pop( task ) )
+        task_type task;
+        if ( pop_task_from_local_queue( task ) || pop_task_from_pool_queue( task ) || pop_task_from_other_thread_queue( task ) )
         {
             task();
         }
@@ -241,9 +237,12 @@ struct thread_pool
     thread_pool& operator=( thread_pool&& )      = delete;
 
 private:
-    void worker_thread()
+    typedef detail::function_wrapper task_type;
+
+    void worker_thread( unsigned index )
     {
-        local_work_queue.reset( new local_queue_type );
+        my_index         = index;
+        local_work_queue = queues[my_index].get();
 
         while ( !done )
         {
@@ -251,12 +250,36 @@ private:
         }
     }
 
-    typedef std::queue<detail::function_wrapper>          local_queue_type;
-    static thread_local std::unique_ptr<local_queue_type> local_work_queue;
+    bool pop_task_from_local_queue( task_type& task )
+    {
+        return local_work_queue && local_work_queue->try_pop( task );
+    }
 
-    std::atomic_bool                            done;
-    thread_safe_queue<detail::function_wrapper> work_queue;
-    std::vector<std::thread>                    threads;
-    detail::join_threads                        joiner;
+    bool pop_task_from_pool_queue( task_type& task )
+    {
+        return pool_work_queue.try_pop( task );
+    }
+
+    bool pop_task_from_other_thread_queue( task_type& task )
+    {
+        for ( unsigned i = 0; i < queues.size(); ++i )
+        {
+            const unsigned index = ( my_index + i + 1 ) % queues.size();
+            if ( queues[index]->try_steal( task ) )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::atomic_bool                                          done;
+    thread_safe_queue<task_type>                              pool_work_queue;
+    std::vector<std::unique_ptr<detail::work_stealing_queue>> queues;
+    std::vector<std::thread>                                  threads;
+    detail::join_threads                                      joiner;
+
+    static thread_local detail::work_stealing_queue* local_work_queue;
+    static thread_local unsigned                     my_index;
 };
 }  // namespace thread_pool

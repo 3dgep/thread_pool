@@ -7,12 +7,14 @@ option( THREAD_POOL_PERF "Enable performance tests for the thread pool library."
 project(thread_pool)
 
 set( INC
+	inc/interruptible_thread.hpp
 	inc/thread_pool.hpp
 	inc/thread_safe_queue.hpp
 )
 
 set( SRC
 	src/thread_pool.cpp
+	src/interruptible_thread.cpp
 )
 
 add_library( thread_pool ${INC} ${SRC} .clang-format )
