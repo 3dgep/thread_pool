@@ -40,13 +40,13 @@ TEST( parallel_quicksort, duplicates )
     // Test with a list that contains duplicates
     std::list<int> duplicate_input = { 5, 3, 8, 6, 2, 7, 4, 1, 5, 3, 8, 6, 2, 7, 4, 1 };
 
-    auto           sorted_list     = parallel_quicksort( duplicate_input );
+    auto sorted_list = parallel_quicksort( duplicate_input );
 
     // Verify the list is sorted
     EXPECT_TRUE( std::is_sorted( sorted_list.begin(), sorted_list.end() ) );
 }
 
-TEST(parallel_quicksort, empty)
+TEST( parallel_quicksort, empty )
 {
     // Test with an empty list
     std::list<int> empty_input;

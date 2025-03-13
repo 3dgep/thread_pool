@@ -19,7 +19,7 @@ A C++11 Thread Pool library based on "C++ Concurrency in Action" by Anthony Will
 1. Clone the repository:
 
     ```sh
-    git clone https://github.com/yourusername/thread_pool.git
+    git clone https://github.com/3dgep/thread_pool.git
     cd thread_pool
     ```
 
