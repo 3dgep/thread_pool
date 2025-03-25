@@ -10,9 +10,9 @@ A C++11 Thread Pool library based on "C++ Concurrency in Action" by Anthony Will
 
 ## Requirements
 
-- C++11 or later
+- C++11 or later toolchain
 - CMake 3.10 or later
-- Google Test (for unit tests)
+- Internet connection (for fetching from GitHub)
 
 ## Building the Project
 
@@ -28,7 +28,7 @@ A C++11 Thread Pool library based on "C++ Concurrency in Action" by Anthony Will
     ```sh
     mkdir build
     cd build
-    cmake -DTHREAD_POOL_TESTS=ON ..
+    cmake -DTHREAD_POOL_TESTS=ON -DTHREAD_POOL_PERF=ON
     ```
 
 3. Build the project:
@@ -84,6 +84,7 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 - Based on "C++ Concurrency in Action" by Anthony Williams.
 - Uses Google Test for unit testing.
+- Uses Google Benchmark for performance testing.
 
 ## Contributing
 
